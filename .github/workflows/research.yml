@@ -28,7 +28,7 @@ jobs:
             -H "x-goog-api-key: $GEMINI_API_KEY" \
             -H "Content-Type: application/json" \
             -d @req.json \
-            "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent" > res.json
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent" > res.json
 
           if ! jq -e '.candidates[0].content.parts' res.json > /dev/null; then
             echo "Gemini returned an error:"
