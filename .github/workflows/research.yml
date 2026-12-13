@@ -30,5 +30,11 @@ jobs:
             -d @req.json \
             "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent" > res.json
 
-          jq -r '.candidates[0].content.parts[].text' res.json > out.md
+          if ! jq -e '.candidates[0].content.parts' res.json > /dev/null; then
+            echo "Gemini returned an error:"
+            cat res.json
+            exit 1
+          fi
+
+          jq -r '.candidates[0].content.parts[].text // empty' res.json > out.md
           gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body-file out.md
