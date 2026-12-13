@@ -14,14 +14,29 @@ jobs:
       - name: Research and comment
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
           GH_TOKEN: ${{ github.token }}
           TITLE: ${{ github.event.issue.title }}
           BODY: ${{ github.event.issue.body }}
           NUMBER: ${{ github.event.issue.number }}
         run: |
-          jq -n --arg t "$TITLE" --arg b "$BODY" '{
-            contents: [{parts: [{text: ("Research this using web search. Give a concise summary of key findings with source links.\n\nTopic: " + $t + "\n\nDetails: " + $b)}]}],
-            tools: [{google_search: {}}]
+          jq -n --arg q "$TITLE" '{query: $q, max_results: 5}' > search_req.json
+
+          curl -s -X POST https://api.tavily.com/search \
+            -H "Authorization: Bearer $TAVILY_API_KEY" \
+            -H "Content-Type: application/json" \
+            -d @search_req.json > search_res.json
+
+          if ! jq -e '.results | length > 0' search_res.json > /dev/null; then
+            echo "Tavily returned no results:"
+            cat search_res.json
+            exit 1
+          fi
+
+          jq -r '.results[] | "Source: \(.title)\nURL: \(.url)\n\(.content)\n"' search_res.json > sources.txt
+
+          jq -n --arg t "$TITLE" --arg b "$BODY" --rawfile s sources.txt '{
+            contents: [{parts: [{text: ("Using only the sources below, write a concise summary of the key findings relevant to the topic. Cite sources with their URLs.\n\nTopic: " + $t + "\n\nDetails: " + $b + "\n\nSources:\n" + $s)}]}]
           }' > req.json
 
           curl -s -X POST \
